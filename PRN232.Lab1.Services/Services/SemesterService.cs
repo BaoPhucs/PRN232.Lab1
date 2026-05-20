@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using PRN232.Lab1.Repositories.Interfaces;
 using PRN232.Lab1.Repositories.Entity;
+using PRN232.Lab1.Repositories.Interfaces;
 using PRN232.Lab1.Services.Interfaces;
 using PRN232.Lab1.Services.Models.Business;
 using PRN232.Lab1.Services.Models.Request;
+using PRN232.Lab1.Services.Models.Response;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -11,105 +12,85 @@ namespace PRN232.Lab1.Services.Services
 {
     public class SemesterService : ISemesterService
     {
-        private readonly ISemesterRepository _semesterRepository;
+        private readonly ISemesterRepository _repo;
+        public SemesterService(ISemesterRepository repo) => _repo = repo;
 
-        public SemesterService(ISemesterRepository semesterRepository)
+        public async Task<PagedBo<SemesterResponse>> GetSemestersAsync(QueryRequest query)
         {
-            _semesterRepository = semesterRepository;
-        }
-
-        public async Task<SemesterBo?> GetSemesterByIdAsync(int id, string expand = "")
-        {
-            var query = _semesterRepository.GetQueryable();
-
-            if (!string.IsNullOrEmpty(expand) && expand.Contains("courses"))
-                query = query.Include(s => s.Courses);
-
-            var semester = await query.FirstOrDefaultAsync(s => s.SemesterId == id);
-            if (semester == null) return null;
-
-            return MapToBo(semester);
-        }
-
-        public async Task<PagedBo<SemesterBo>> GetSemestersAsync(QueryBo query)
-        {
-            var dbQuery = _semesterRepository.GetQueryable();
+            var q = _repo.GetQueryable();
+            var page = query.Page > 0 ? query.Page : 1;
+            var size = query.Size > 0 ? query.Size : 10;
 
             if (!string.IsNullOrEmpty(query.Expand) && query.Expand.Contains("courses"))
-                dbQuery = dbQuery.Include(s => s.Courses);
+                q = q.Include(s => s.Courses);
 
             if (!string.IsNullOrEmpty(query.Search))
             {
-                var search = query.Search.ToLower();
-                dbQuery = dbQuery.Where(s => s.SemesterName.ToLower().Contains(search));
+                var s = query.Search.ToLower();
+                q = q.Where(x => x.SemesterName.ToLower().Contains(s));
             }
 
-            if (!string.IsNullOrEmpty(query.Sort))
+            q = query.Sort?.ToLower().Trim() switch
             {
-                var sort = query.Sort.ToLower().Trim();
-                if (sort == "semestername") dbQuery = dbQuery.OrderBy(s => s.SemesterName);
-                else if (sort == "-semestername") dbQuery = dbQuery.OrderByDescending(s => s.SemesterName);
-                else if (sort == "startdate") dbQuery = dbQuery.OrderBy(s => s.StartDate);
-                else if (sort == "-startdate") dbQuery = dbQuery.OrderByDescending(s => s.StartDate);
-                else dbQuery = dbQuery.OrderBy(s => s.SemesterId);
-            }
-            else dbQuery = dbQuery.OrderBy(s => s.SemesterId);
-
-            var totalItems = await dbQuery.CountAsync();
-            var semesters = await dbQuery.Skip((query.Page - 1) * query.Size).Take(query.Size).ToListAsync();
-
-            return new PagedBo<SemesterBo>
-            {
-                Items = semesters.Select(MapToBo).ToList(),
-                TotalItems = totalItems
+                "semestername"  => q.OrderBy(x => x.SemesterName),
+                "-semestername" => q.OrderByDescending(x => x.SemesterName),
+                "startdate"     => q.OrderBy(x => x.StartDate),
+                "-startdate"    => q.OrderByDescending(x => x.StartDate),
+                _               => q.OrderBy(x => x.SemesterId)
             };
+
+            var total = await q.CountAsync();
+            var items = await q.Skip((page - 1) * size).Take(size).ToListAsync();
+            return new PagedBo<SemesterResponse> { Items = items.Select(x => MapToResponse(x, query.Expand)).ToList(), TotalItems = total };
         }
 
-        public async Task<SemesterBo> CreateSemesterAsync(CreateSemesterRequest request)
+        public async Task<SemesterResponse?> GetSemesterByIdAsync(int id, string expand = "")
         {
-            var entity = new Semester
-            {
-                SemesterName = request.SemesterName,
-                StartDate = request.StartDate.ToUniversalTime(),
-                EndDate = request.EndDate.ToUniversalTime()
-            };
-            await _semesterRepository.AddAsync(entity);
-            return MapToBo(entity);
+            var q = _repo.GetQueryable();
+            if (!string.IsNullOrEmpty(expand) && expand.Contains("courses"))
+                q = q.Include(s => s.Courses);
+            var entity = await q.FirstOrDefaultAsync(s => s.SemesterId == id);
+            return entity == null ? null : MapToResponse(entity, expand);
         }
 
-        public async Task<SemesterBo?> UpdateSemesterAsync(int id, UpdateSemesterRequest request)
+        public async Task<SemesterResponse> CreateSemesterAsync(CreateSemesterRequest request)
         {
-            var semester = await _semesterRepository.GetByIdAsync(id);
-            if (semester == null) return null;
+            var entity = new Semester { SemesterName = request.SemesterName, StartDate = request.StartDate.ToUniversalTime(), EndDate = request.EndDate.ToUniversalTime() };
+            await _repo.AddAsync(entity);
+            return MapToResponse(entity, "");
+        }
 
-            if (!string.IsNullOrWhiteSpace(request.SemesterName)) semester.SemesterName = request.SemesterName;
-            if (request.StartDate.HasValue) semester.StartDate = request.StartDate.Value.ToUniversalTime();
-            if (request.EndDate.HasValue) semester.EndDate = request.EndDate.Value.ToUniversalTime();
-
-            _semesterRepository.Update(semester);
-            return MapToBo(semester);
+        public async Task<SemesterResponse?> UpdateSemesterAsync(int id, UpdateSemesterRequest request)
+        {
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return null;
+            if (!string.IsNullOrWhiteSpace(request.SemesterName)) entity.SemesterName = request.SemesterName;
+            if (request.StartDate.HasValue) entity.StartDate = request.StartDate.Value.ToUniversalTime();
+            if (request.EndDate.HasValue) entity.EndDate = request.EndDate.Value.ToUniversalTime();
+            _repo.Update(entity);
+            return MapToResponse(entity, "");
         }
 
         public async Task<bool> DeleteSemesterAsync(int id)
         {
-            var semester = await _semesterRepository.GetByIdAsync(id);
-            if (semester == null) return false;
-            _semesterRepository.Delete(semester);
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return false;
+            _repo.Delete(entity);
             return true;
         }
 
-        private SemesterBo MapToBo(Semester s) => new SemesterBo
+        // BO used internally as intermediate business model
+        private SemesterBo MapToBo(Semester s) => new() { SemesterId = s.SemesterId, SemesterName = s.SemesterName, StartDate = s.StartDate, EndDate = s.EndDate };
+
+        private SemesterResponse MapToResponse(Semester s, string? expand) => new()
         {
             SemesterId = s.SemesterId,
             SemesterName = s.SemesterName,
             StartDate = s.StartDate,
             EndDate = s.EndDate,
-            Courses = s.Courses?.Select(c => new CourseBo
-            {
-                CourseId = c.CourseId,
-                CourseName = c.CourseName,
-                SemesterId = c.SemesterId
-            }).ToList()
+            Courses = !string.IsNullOrEmpty(expand) && expand.Contains("courses") && s.Courses != null
+                ? s.Courses.Select(c => new CourseResponse { CourseId = c.CourseId, CourseName = c.CourseName, SemesterId = c.SemesterId }).ToList()
+                : null
         };
     }
 }

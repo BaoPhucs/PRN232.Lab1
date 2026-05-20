@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using PRN232.Lab1.Repositories.Interfaces;
 using PRN232.Lab1.Repositories.Entity;
+using PRN232.Lab1.Repositories.Interfaces;
 using PRN232.Lab1.Services.Interfaces;
 using PRN232.Lab1.Services.Models.Business;
 using PRN232.Lab1.Services.Models.Request;
+using PRN232.Lab1.Services.Models.Response;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -11,90 +12,69 @@ namespace PRN232.Lab1.Services.Services
 {
     public class SubjectService : ISubjectService
     {
-        private readonly ISubjectRepository _subjectRepository;
+        private readonly ISubjectRepository _repo;
+        public SubjectService(ISubjectRepository repo) => _repo = repo;
 
-        public SubjectService(ISubjectRepository subjectRepository)
+        public async Task<PagedBo<SubjectResponse>> GetSubjectsAsync(QueryRequest query)
         {
-            _subjectRepository = subjectRepository;
-        }
-
-        public async Task<SubjectBo?> GetSubjectByIdAsync(int id)
-        {
-            var subject = await _subjectRepository.GetByIdAsync(id);
-            if (subject == null) return null;
-            return MapToBo(subject);
-        }
-
-        public async Task<PagedBo<SubjectBo>> GetSubjectsAsync(QueryBo query)
-        {
-            var dbQuery = _subjectRepository.GetQueryable();
+            var q = _repo.GetQueryable();
+            var page = query.Page > 0 ? query.Page : 1;
+            var size = query.Size > 0 ? query.Size : 10;
 
             if (!string.IsNullOrEmpty(query.Search))
             {
-                var search = query.Search.ToLower();
-                dbQuery = dbQuery.Where(s => s.SubjectCode.ToLower().Contains(search) || s.SubjectName.ToLower().Contains(search));
+                var s = query.Search.ToLower();
+                q = q.Where(x => x.SubjectCode.ToLower().Contains(s) || x.SubjectName.ToLower().Contains(s));
             }
 
-            if (!string.IsNullOrEmpty(query.Sort))
+            q = query.Sort?.ToLower().Trim() switch
             {
-                var sort = query.Sort.ToLower().Trim();
-                if (sort == "subjectcode") dbQuery = dbQuery.OrderBy(s => s.SubjectCode);
-                else if (sort == "-subjectcode") dbQuery = dbQuery.OrderByDescending(s => s.SubjectCode);
-                else if (sort == "credit") dbQuery = dbQuery.OrderBy(s => s.Credit);
-                else if (sort == "-credit") dbQuery = dbQuery.OrderByDescending(s => s.Credit);
-                else dbQuery = dbQuery.OrderBy(s => s.SubjectId);
-            }
-            else dbQuery = dbQuery.OrderBy(s => s.SubjectId);
-
-            var totalItems = await dbQuery.CountAsync();
-            var subjects = await dbQuery.Skip((query.Page - 1) * query.Size).Take(query.Size).ToListAsync();
-
-            return new PagedBo<SubjectBo>
-            {
-                Items = subjects.Select(MapToBo).ToList(),
-                TotalItems = totalItems
+                "subjectcode"  => q.OrderBy(x => x.SubjectCode),
+                "-subjectcode" => q.OrderByDescending(x => x.SubjectCode),
+                "credit"       => q.OrderBy(x => x.Credit),
+                "-credit"      => q.OrderByDescending(x => x.Credit),
+                _              => q.OrderBy(x => x.SubjectId)
             };
+
+            var total = await q.CountAsync();
+            var items = await q.Skip((page - 1) * size).Take(size).ToListAsync();
+            return new PagedBo<SubjectResponse> { Items = items.Select(MapToResponse).ToList(), TotalItems = total };
         }
 
-        public async Task<SubjectBo> CreateSubjectAsync(CreateSubjectRequest request)
+        public async Task<SubjectResponse?> GetSubjectByIdAsync(int id)
         {
-            var entity = new Subject
-            {
-                SubjectCode = request.SubjectCode,
-                SubjectName = request.SubjectName,
-                Credit = request.Credit
-            };
-            await _subjectRepository.AddAsync(entity);
-            return MapToBo(entity);
+            var e = await _repo.GetByIdAsync(id);
+            return e == null ? null : MapToResponse(e);
         }
 
-        public async Task<SubjectBo?> UpdateSubjectAsync(int id, UpdateSubjectRequest request)
+        public async Task<SubjectResponse> CreateSubjectAsync(CreateSubjectRequest request)
         {
-            var subject = await _subjectRepository.GetByIdAsync(id);
-            if (subject == null) return null;
+            var entity = new Subject { SubjectCode = request.SubjectCode, SubjectName = request.SubjectName, Credit = request.Credit };
+            await _repo.AddAsync(entity);
+            return MapToResponse(entity);
+        }
 
-            if (!string.IsNullOrWhiteSpace(request.SubjectCode)) subject.SubjectCode = request.SubjectCode;
-            if (!string.IsNullOrWhiteSpace(request.SubjectName)) subject.SubjectName = request.SubjectName;
-            if (request.Credit.HasValue && request.Credit.Value > 0) subject.Credit = request.Credit.Value;
-
-            _subjectRepository.Update(subject);
-            return MapToBo(subject);
+        public async Task<SubjectResponse?> UpdateSubjectAsync(int id, UpdateSubjectRequest request)
+        {
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return null;
+            if (!string.IsNullOrWhiteSpace(request.SubjectCode)) entity.SubjectCode = request.SubjectCode;
+            if (!string.IsNullOrWhiteSpace(request.SubjectName)) entity.SubjectName = request.SubjectName;
+            if (request.Credit.HasValue && request.Credit.Value > 0) entity.Credit = request.Credit.Value;
+            _repo.Update(entity);
+            return MapToResponse(entity);
         }
 
         public async Task<bool> DeleteSubjectAsync(int id)
         {
-            var subject = await _subjectRepository.GetByIdAsync(id);
-            if (subject == null) return false;
-            _subjectRepository.Delete(subject);
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return false;
+            _repo.Delete(entity);
             return true;
         }
 
-        private SubjectBo MapToBo(Subject s) => new SubjectBo
-        {
-            SubjectId = s.SubjectId,
-            SubjectCode = s.SubjectCode,
-            SubjectName = s.SubjectName,
-            Credit = s.Credit
-        };
+        // BO used internally as intermediate business model
+        private SubjectBo MapToBo(Subject s) => new() { SubjectId = s.SubjectId, SubjectCode = s.SubjectCode, SubjectName = s.SubjectName, Credit = s.Credit };
+        private SubjectResponse MapToResponse(Subject s) => new() { SubjectId = s.SubjectId, SubjectCode = s.SubjectCode, SubjectName = s.SubjectName, Credit = s.Credit };
     }
 }

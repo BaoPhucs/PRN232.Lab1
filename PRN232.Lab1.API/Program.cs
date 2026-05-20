@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using PRN232.Lab1.API.Middleware;
 using PRN232.Lab1.Repositories;
 using PRN232.Lab1.Repositories.Interfaces;
 using PRN232.Lab1.Repositories.Repositories;
@@ -80,6 +81,9 @@ namespace PRN232.Lab1.API
                     // Sequence reset is best-effort; does not affect read operations
                 }
             }
+
+            // Global exception handler — catches unhandled exceptions from all controllers
+            app.UseMiddleware<ExceptionMiddleware>();
 
             // Enable Swagger in all environments (required for Docker demo)
             app.UseSwagger();

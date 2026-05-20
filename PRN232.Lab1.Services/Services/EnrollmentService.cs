@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using PRN232.Lab1.Repositories.Interfaces;
 using PRN232.Lab1.Repositories.Entity;
+using PRN232.Lab1.Repositories.Interfaces;
 using PRN232.Lab1.Services.Interfaces;
 using PRN232.Lab1.Services.Models.Business;
 using PRN232.Lab1.Services.Models.Request;
+using PRN232.Lab1.Services.Models.Response;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -11,122 +12,94 @@ namespace PRN232.Lab1.Services.Services
 {
     public class EnrollmentService : IEnrollmentService
     {
-        private readonly IEnrollmentRepository _enrollmentRepository;
+        private readonly IEnrollmentRepository _repo;
+        public EnrollmentService(IEnrollmentRepository repo) => _repo = repo;
 
-        public EnrollmentService(IEnrollmentRepository enrollmentRepository)
+        public async Task<PagedBo<EnrollmentResponse>> GetEnrollmentsAsync(QueryRequest query)
         {
-            _enrollmentRepository = enrollmentRepository;
-        }
-
-        public async Task<EnrollmentBo?> GetEnrollmentByIdAsync(int id, string expand)
-        {
-            var query = _enrollmentRepository.GetQueryable();
-
-            if (!string.IsNullOrEmpty(expand))
-            {
-                if (expand.Contains("student")) query = query.Include(e => e.Student);
-                if (expand.Contains("course")) query = query.Include(e => e.Course);
-            }
-
-            var enrollment = await query.FirstOrDefaultAsync(e => e.EnrollmentId == id);
-            if (enrollment == null) return null;
-
-            return MapToBo(enrollment);
-        }
-
-        public async Task<PagedBo<EnrollmentBo>> GetEnrollmentsAsync(QueryBo query)
-        {
-            var dbQuery = _enrollmentRepository.GetQueryable();
+            var q = _repo.GetQueryable();
+            var page = query.Page > 0 ? query.Page : 1;
+            var size = query.Size > 0 ? query.Size : 10;
 
             if (!string.IsNullOrEmpty(query.Search))
             {
-                var search = query.Search.ToLower();
-                dbQuery = dbQuery.Where(e =>
-                    e.Status.ToLower().Contains(search) ||
-                    e.Student.FullName.ToLower().Contains(search) ||
-                    e.Course.CourseName.ToLower().Contains(search));
+                var s = query.Search.ToLower();
+                q = q.Where(e => e.Status.ToLower().Contains(s) || e.Student.FullName.ToLower().Contains(s) || e.Course.CourseName.ToLower().Contains(s));
             }
 
             if (!string.IsNullOrEmpty(query.Expand))
             {
-                if (query.Expand.Contains("student")) dbQuery = dbQuery.Include(e => e.Student);
-                if (query.Expand.Contains("course")) dbQuery = dbQuery.Include(e => e.Course);
+                if (query.Expand.Contains("student")) q = q.Include(e => e.Student);
+                if (query.Expand.Contains("course")) q = q.Include(e => e.Course);
             }
 
-            if (!string.IsNullOrEmpty(query.Sort))
+            q = query.Sort?.ToLower().Trim() switch
             {
-                var sort = query.Sort.ToLower().Trim();
-                if (sort == "enrolldate") dbQuery = dbQuery.OrderBy(e => e.EnrollDate);
-                else if (sort == "-enrolldate") dbQuery = dbQuery.OrderByDescending(e => e.EnrollDate);
-                else if (sort == "status") dbQuery = dbQuery.OrderBy(e => e.Status);
-                else if (sort == "-status") dbQuery = dbQuery.OrderByDescending(e => e.Status);
-                else dbQuery = dbQuery.OrderBy(e => e.EnrollmentId);
+                "enrolldate"  => q.OrderBy(e => e.EnrollDate),
+                "-enrolldate" => q.OrderByDescending(e => e.EnrollDate),
+                "status"      => q.OrderBy(e => e.Status),
+                "-status"     => q.OrderByDescending(e => e.Status),
+                _             => q.OrderBy(e => e.EnrollmentId)
+            };
+
+            var total = await q.CountAsync();
+            var items = await q.Skip((page - 1) * size).Take(size).ToListAsync();
+            return new PagedBo<EnrollmentResponse> { Items = items.Select(x => MapToResponse(x, query.Expand)).ToList(), TotalItems = total };
+        }
+
+        public async Task<EnrollmentResponse?> GetEnrollmentByIdAsync(int id, string expand)
+        {
+            var q = _repo.GetQueryable();
+            if (!string.IsNullOrEmpty(expand))
+            {
+                if (expand.Contains("student")) q = q.Include(e => e.Student);
+                if (expand.Contains("course")) q = q.Include(e => e.Course);
             }
-            else dbQuery = dbQuery.OrderBy(e => e.EnrollmentId);
-
-            var totalItems = await dbQuery.CountAsync();
-            var enrollments = await dbQuery.Skip((query.Page - 1) * query.Size).Take(query.Size).ToListAsync();
-
-            return new PagedBo<EnrollmentBo>
-            {
-                Items = enrollments.Select(MapToBo).ToList(),
-                TotalItems = totalItems
-            };
+            var entity = await q.FirstOrDefaultAsync(e => e.EnrollmentId == id);
+            return entity == null ? null : MapToResponse(entity, expand);
         }
 
-        public async Task<EnrollmentBo> CreateEnrollmentAsync(CreateEnrollmentRequest request)
+        public async Task<EnrollmentResponse> CreateEnrollmentAsync(CreateEnrollmentRequest request)
         {
-            var entity = new Enrollment
-            {
-                StudentId = request.StudentId,
-                CourseId = request.CourseId,
-                EnrollDate = request.EnrollDate.ToUniversalTime(),
-                Status = request.Status
-            };
-            await _enrollmentRepository.AddAsync(entity);
-            return MapToBo(entity);
+            var entity = new Enrollment { StudentId = request.StudentId, CourseId = request.CourseId, EnrollDate = request.EnrollDate.ToUniversalTime(), Status = request.Status };
+            await _repo.AddAsync(entity);
+            return MapToResponse(entity, "");
         }
 
-        public async Task<EnrollmentBo?> UpdateEnrollmentAsync(int id, UpdateEnrollmentRequest request)
+        public async Task<EnrollmentResponse?> UpdateEnrollmentAsync(int id, UpdateEnrollmentRequest request)
         {
-            var enrollment = await _enrollmentRepository.GetByIdAsync(id);
-            if (enrollment == null) return null;
-
-            if (request.EnrollDate.HasValue) enrollment.EnrollDate = request.EnrollDate.Value.ToUniversalTime();
-            if (!string.IsNullOrWhiteSpace(request.Status)) enrollment.Status = request.Status;
-
-            _enrollmentRepository.Update(enrollment);
-            return MapToBo(enrollment);
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return null;
+            if (request.EnrollDate.HasValue) entity.EnrollDate = request.EnrollDate.Value.ToUniversalTime();
+            if (!string.IsNullOrWhiteSpace(request.Status)) entity.Status = request.Status;
+            _repo.Update(entity);
+            return MapToResponse(entity, "");
         }
 
         public async Task<bool> DeleteEnrollmentAsync(int id)
         {
-            var enrollment = await _enrollmentRepository.GetByIdAsync(id);
-            if (enrollment == null) return false;
-            _enrollmentRepository.Delete(enrollment);
+            var entity = await _repo.GetByIdAsync(id);
+            if (entity == null) return false;
+            _repo.Delete(entity);
             return true;
         }
 
-        private EnrollmentBo MapToBo(Enrollment e) => new EnrollmentBo
+        // BO used internally as intermediate business model
+        private EnrollmentBo MapToBo(Enrollment e) => new() { EnrollmentId = e.EnrollmentId, StudentId = e.StudentId, CourseId = e.CourseId, EnrollDate = e.EnrollDate, Status = e.Status };
+
+        private EnrollmentResponse MapToResponse(Enrollment e, string? expand) => new()
         {
             EnrollmentId = e.EnrollmentId,
             StudentId = e.StudentId,
             CourseId = e.CourseId,
             EnrollDate = e.EnrollDate,
             Status = e.Status,
-            Student = e.Student != null ? new StudentBo
-            {
-                StudentId = e.Student.StudentId,
-                FullName = e.Student.FullName,
-                Email = e.Student.Email,
-                DateOfBirth = e.Student.DateOfBirth
-            } : null,
-            Course = e.Course != null ? new CourseBo
-            {
-                CourseId = e.Course.CourseId,
-                CourseName = e.Course.CourseName,
-                SemesterId = e.Course.SemesterId
-            } : null
+            Student = !string.IsNullOrEmpty(expand) && expand.Contains("student") && e.Student != null
+                ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
+                : null,
+            Course = !string.IsNullOrEmpty(expand) && expand.Contains("course") && e.Course != null
+                ? new CourseResponse { CourseId = e.Course.CourseId, CourseName = e.Course.CourseName, SemesterId = e.Course.SemesterId }
+                : null
         };
     }
 }
