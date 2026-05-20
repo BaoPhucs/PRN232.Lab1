@@ -1,0 +1,28 @@
+services:
+  lab1_db:
+    image: postgres:15-alpine    # KhÃ³a cá»©ng á»Ÿ báº£n 15 cá»±c ká»³ nháº¹ vÃ  á»•n Ä‘á»‹nh, nÃ© lá»—i cá»§a báº£n má»›i
+    environment:
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "Password123!"
+      POSTGRES_DB: "Lab1Db"
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  lab1_api:
+    build:
+      context: .
+      dockerfile: PRN232.Lab1.API/Dockerfile
+    restart: always
+    environment:
+      - "ConnectionStrings__DefaultConnection=Host=lab1_db;Port=5432;Database=Lab1Db;Username=postgres;Password=Password123!"
+      - "ASPNETCORE_ENVIRONMENT=Development"
+      - "ASPNETCORE_HTTP_PORTS=8080"
+    ports:
+      - "8082:8080"
+    depends_on:
+      - lab1_db
+
+volumes:
+  pgdata:
