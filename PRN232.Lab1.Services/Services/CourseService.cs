@@ -5,7 +5,6 @@ using PRN232.Lab1.Services.Interfaces;
 using PRN232.Lab1.Services.Models.Business;
 using PRN232.Lab1.Services.Models.Request;
 using PRN232.Lab1.Services.Models.Response;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -14,7 +13,13 @@ namespace PRN232.Lab1.Services.Services
     public class CourseService : ICourseService
     {
         private readonly ICourseRepository _repo;
-        public CourseService(ICourseRepository repo) => _repo = repo;
+        private readonly IEnrollmentRepository _enrollmentRepo;
+
+        public CourseService(ICourseRepository repo, IEnrollmentRepository enrollmentRepo)
+        {
+            _repo = repo;
+            _enrollmentRepo = enrollmentRepo;
+        }
 
         public async Task<PagedBo<CourseResponse>> GetCoursesAsync(QueryRequest query)
         {
@@ -83,46 +88,96 @@ namespace PRN232.Lab1.Services.Services
             return true;
         }
 
-        public async Task<IEnumerable<StudentResponse>?> GetStudentsByCourseAsync(int courseId)
+        public async Task<PagedBo<EnrollmentResponse>?> GetEnrollmentsByCourseAsync(int courseId, QueryRequest query)
         {
-            var course = await _repo.GetQueryable()
-                .Where(c => c.CourseId == courseId)
-                .Include(c => c.Enrollments).ThenInclude(e => e.Student)
-                .FirstOrDefaultAsync();
+            if (!await _repo.GetQueryable().AnyAsync(c => c.CourseId == courseId)) return null;
 
-            if (course == null) return null;
+            var page = query.Page > 0 ? query.Page : 1;
+            var size = query.Size > 0 ? query.Size : 10;
+            var expandStudent = !string.IsNullOrEmpty(query.Expand) && query.Expand.Contains("student");
 
-            return course.Enrollments
-                .Where(e => e.Student != null)
-                .Select(e => new StudentResponse
+            var q = _enrollmentRepo.GetQueryable().Where(e => e.CourseId == courseId);
+
+            if (expandStudent || !string.IsNullOrEmpty(query.Search))
+                q = q.Include(e => e.Student);
+
+            if (!string.IsNullOrEmpty(query.Search))
+            {
+                var s = query.Search.ToLower();
+                q = q.Where(e => e.Status.ToLower().Contains(s)
+                    || (e.Student != null && e.Student.FullName.ToLower().Contains(s)));
+            }
+
+            q = query.Sort?.ToLower().Trim() switch
+            {
+                "enrolldate"  => q.OrderBy(e => e.EnrollDate),
+                "-enrolldate" => q.OrderByDescending(e => e.EnrollDate),
+                "status"      => q.OrderBy(e => e.Status),
+                "-status"     => q.OrderByDescending(e => e.Status),
+                _             => q.OrderBy(e => e.EnrollmentId)
+            };
+
+            var total = await q.CountAsync();
+            var items = await q.Skip((page - 1) * size).Take(size).ToListAsync();
+
+            return new PagedBo<EnrollmentResponse>
+            {
+                TotalItems = total,
+                Items = items.Select(e => new EnrollmentResponse
                 {
-                    StudentId = e.Student!.StudentId,
-                    FullName = e.Student.FullName,
-                    Email = e.Student.Email,
-                    DateOfBirth = e.Student.DateOfBirth
-                });
+                    EnrollmentId = e.EnrollmentId,
+                    StudentId = e.StudentId,
+                    CourseId = e.CourseId,
+                    EnrollDate = e.EnrollDate,
+                    Status = e.Status,
+                    Student = expandStudent && e.Student != null
+                        ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
+                        : null
+                }).ToList()
+            };
         }
 
-        public async Task<IEnumerable<EnrollmentResponse>?> GetEnrollmentsByCourseAsync(int courseId)
+        public async Task<PagedBo<StudentResponse>?> GetStudentsByCourseAsync(int courseId, QueryRequest query)
         {
-            var course = await _repo.GetQueryable()
-                .Where(c => c.CourseId == courseId)
-                .Include(c => c.Enrollments).ThenInclude(e => e.Student)
-                .FirstOrDefaultAsync();
+            if (!await _repo.GetQueryable().AnyAsync(c => c.CourseId == courseId)) return null;
 
-            if (course == null) return null;
+            var page = query.Page > 0 ? query.Page : 1;
+            var size = query.Size > 0 ? query.Size : 10;
 
-            return course.Enrollments.Select(e => new EnrollmentResponse
+            IQueryable<Enrollment> q = _enrollmentRepo.GetQueryable()
+                .Where(e => e.CourseId == courseId)
+                .Include(e => e.Student);
+
+            if (!string.IsNullOrEmpty(query.Search))
             {
-                EnrollmentId = e.EnrollmentId,
-                StudentId = e.StudentId,
-                CourseId = e.CourseId,
-                EnrollDate = e.EnrollDate,
-                Status = e.Status,
-                Student = e.Student != null
-                    ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
-                    : null
-            });
+                var s = query.Search.ToLower();
+                q = q.Where(e => e.Student != null &&
+                    (e.Student.FullName.ToLower().Contains(s) || e.Student.Email.ToLower().Contains(s)));
+            }
+
+            q = query.Sort?.ToLower().Trim() switch
+            {
+                "fullname"  => q.OrderBy(e => e.Student!.FullName),
+                "-fullname" => q.OrderByDescending(e => e.Student!.FullName),
+                _           => q.OrderBy(e => e.Student!.StudentId)
+            };
+
+            var total = await q.CountAsync();
+            var items = await q.Skip((page - 1) * size).Take(size).ToListAsync();
+
+            return new PagedBo<StudentResponse>
+            {
+                TotalItems = total,
+                Items = items
+                    .Where(e => e.Student != null)
+                    .Select(e => new StudentResponse
+                    {
+                        StudentId = e.Student!.StudentId,
+                        FullName = e.Student.FullName,
+                        Email = e.Student.Email,
+                        DateOfBirth = e.Student.DateOfBirth
+                    }).ToList()
+            };
         }
 
         // BO used internally as intermediate business model

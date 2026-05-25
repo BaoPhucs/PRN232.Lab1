@@ -69,26 +69,26 @@ namespace PRN232.Lab1.API.Controllers
             return NoContent();
         }
 
-        /// <summary>Get all students enrolled in a specific course.</summary>
+        /// <summary>Get all students of a course. Supports ?search, ?sort=fullname, ?page, ?size, ?fields.</summary>
         [HttpGet("{id}/students")]
-        [ProducesResponseType(typeof(ApiResponse<IEnumerable<StudentResponse>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetStudentsByCourse(int id)
+        public async Task<IActionResult> GetStudentsByCourse(int id, [FromQuery] QueryRequest query)
         {
-            var result = await _svc.GetStudentsByCourseAsync(id);
+            var result = await _svc.GetStudentsByCourseAsync(id, query);
             if (result == null) return NotFoundResponse("Course");
-            return OkResponse(result, $"Students enrolled in course {id}");
+            return OkPaged(FieldSelector.SelectFieldsForList(result.Items, query.Fields), query, result.TotalItems);
         }
 
-        /// <summary>Get all enrollments of a specific course, including student info.</summary>
+        /// <summary>Get all enrollments of a course. Supports ?search, ?sort=enrolldate|status, ?page, ?size, ?fields, ?expand=student.</summary>
         [HttpGet("{id}/enrollments")]
-        [ProducesResponseType(typeof(ApiResponse<IEnumerable<EnrollmentResponse>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetEnrollmentsByCourse(int id)
+        public async Task<IActionResult> GetEnrollmentsByCourse(int id, [FromQuery] QueryRequest query)
         {
-            var result = await _svc.GetEnrollmentsByCourseAsync(id);
+            var result = await _svc.GetEnrollmentsByCourseAsync(id, query);
             if (result == null) return NotFoundResponse("Course");
-            return OkResponse(result, $"Enrollments of course {id}");
+            return OkPaged(FieldSelector.SelectFieldsForList(result.Items, query.Fields), query, result.TotalItems);
         }
     }
 }
