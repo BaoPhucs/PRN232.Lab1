@@ -5,6 +5,7 @@ using PRN232.Lab1.Services.Interfaces;
 using PRN232.Lab1.Services.Models.Business;
 using PRN232.Lab1.Services.Models.Request;
 using PRN232.Lab1.Services.Models.Response;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -131,6 +132,66 @@ namespace PRN232.Lab1.Services.Services
             if (entity == null) return false;
             _repo.Delete(entity);
             return true;
+        }
+
+        public async Task<IEnumerable<EnrollmentResponse>?> GetEnrollmentsByStudentAsync(int studentId)
+        {
+            var exists = await _repo.GetQueryable().AnyAsync(s => s.StudentId == studentId);
+            if (!exists) return null;
+
+            var enrolls = await _enrollmentRepo.GetQueryable()
+                .Where(e => e.StudentId == studentId)
+                .Include(e => e.Course).ThenInclude(c => c.Semester)
+                .ToListAsync();
+
+            return enrolls.Select(e => new EnrollmentResponse
+            {
+                EnrollmentId = e.EnrollmentId,
+                StudentId = e.StudentId,
+                CourseId = e.CourseId,
+                EnrollDate = e.EnrollDate,
+                Status = e.Status,
+                Course = e.Course != null ? new CourseResponse
+                {
+                    CourseId = e.Course.CourseId,
+                    CourseName = e.Course.CourseName,
+                    SemesterId = e.Course.SemesterId,
+                    Semester = e.Course.Semester != null ? new SemesterResponse
+                    {
+                        SemesterId = e.Course.Semester.SemesterId,
+                        SemesterName = e.Course.Semester.SemesterName,
+                        StartDate = e.Course.Semester.StartDate,
+                        EndDate = e.Course.Semester.EndDate
+                    } : null
+                } : null
+            });
+        }
+
+        public async Task<IEnumerable<CourseResponse>?> GetCoursesByStudentAsync(int studentId)
+        {
+            var exists = await _repo.GetQueryable().AnyAsync(s => s.StudentId == studentId);
+            if (!exists) return null;
+
+            var enrolls = await _enrollmentRepo.GetQueryable()
+                .Where(e => e.StudentId == studentId)
+                .Include(e => e.Course).ThenInclude(c => c.Semester)
+                .ToListAsync();
+
+            return enrolls
+                .Where(e => e.Course != null)
+                .Select(e => new CourseResponse
+                {
+                    CourseId = e.Course!.CourseId,
+                    CourseName = e.Course.CourseName,
+                    SemesterId = e.Course.SemesterId,
+                    Semester = e.Course.Semester != null ? new SemesterResponse
+                    {
+                        SemesterId = e.Course.Semester.SemesterId,
+                        SemesterName = e.Course.Semester.SemesterName,
+                        StartDate = e.Course.Semester.StartDate,
+                        EndDate = e.Course.Semester.EndDate
+                    } : null
+                });
         }
 
         // BO used internally as intermediate business model

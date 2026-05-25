@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace PRN232.Lab1.Services.Models.Response
 {
@@ -9,7 +10,7 @@ namespace PRN232.Lab1.Services.Models.Response
         public string FullName { get; set; } = "";
         public string Email { get; set; } = "";
         public DateTime DateOfBirth { get; set; }
-        // Populated when ?expand=enrollments
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<EnrollmentResponse>? Enrollments { get; set; }
     }
 }

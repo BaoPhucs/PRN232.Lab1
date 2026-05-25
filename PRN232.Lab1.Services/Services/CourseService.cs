@@ -5,6 +5,7 @@ using PRN232.Lab1.Services.Interfaces;
 using PRN232.Lab1.Services.Models.Business;
 using PRN232.Lab1.Services.Models.Request;
 using PRN232.Lab1.Services.Models.Response;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -82,6 +83,48 @@ namespace PRN232.Lab1.Services.Services
             return true;
         }
 
+        public async Task<IEnumerable<StudentResponse>?> GetStudentsByCourseAsync(int courseId)
+        {
+            var course = await _repo.GetQueryable()
+                .Where(c => c.CourseId == courseId)
+                .Include(c => c.Enrollments).ThenInclude(e => e.Student)
+                .FirstOrDefaultAsync();
+
+            if (course == null) return null;
+
+            return course.Enrollments
+                .Where(e => e.Student != null)
+                .Select(e => new StudentResponse
+                {
+                    StudentId = e.Student!.StudentId,
+                    FullName = e.Student.FullName,
+                    Email = e.Student.Email,
+                    DateOfBirth = e.Student.DateOfBirth
+                });
+        }
+
+        public async Task<IEnumerable<EnrollmentResponse>?> GetEnrollmentsByCourseAsync(int courseId)
+        {
+            var course = await _repo.GetQueryable()
+                .Where(c => c.CourseId == courseId)
+                .Include(c => c.Enrollments).ThenInclude(e => e.Student)
+                .FirstOrDefaultAsync();
+
+            if (course == null) return null;
+
+            return course.Enrollments.Select(e => new EnrollmentResponse
+            {
+                EnrollmentId = e.EnrollmentId,
+                StudentId = e.StudentId,
+                CourseId = e.CourseId,
+                EnrollDate = e.EnrollDate,
+                Status = e.Status,
+                Student = e.Student != null
+                    ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
+                    : null
+            });
+        }
+
         // BO used internally as intermediate business model
         private CourseBo MapToBo(Course c) => new() { CourseId = c.CourseId, CourseName = c.CourseName, SemesterId = c.SemesterId };
 
@@ -92,6 +135,19 @@ namespace PRN232.Lab1.Services.Services
             SemesterId = c.SemesterId,
             Semester = !string.IsNullOrEmpty(expand) && expand.Contains("semester") && c.Semester != null
                 ? new SemesterResponse { SemesterId = c.Semester.SemesterId, SemesterName = c.Semester.SemesterName, StartDate = c.Semester.StartDate, EndDate = c.Semester.EndDate }
+                : null,
+            Enrollments = !string.IsNullOrEmpty(expand) && expand.Contains("enrollments") && c.Enrollments != null
+                ? c.Enrollments.Select(e => new EnrollmentResponse
+                {
+                    EnrollmentId = e.EnrollmentId,
+                    StudentId = e.StudentId,
+                    CourseId = e.CourseId,
+                    EnrollDate = e.EnrollDate,
+                    Status = e.Status,
+                    Student = e.Student != null
+                        ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
+                        : null
+                }).ToList()
                 : null
         };
     }

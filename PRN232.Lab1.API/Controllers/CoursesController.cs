@@ -4,6 +4,7 @@ using PRN232.Lab1.API.Helpers;
 using PRN232.Lab1.Services.Interfaces;
 using PRN232.Lab1.Services.Models.Request;
 using PRN232.Lab1.Services.Models.Response;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace PRN232.Lab1.API.Controllers
@@ -66,6 +67,28 @@ namespace PRN232.Lab1.API.Controllers
         {
             if (!await _svc.DeleteCourseAsync(id)) return NotFoundResponse("Course");
             return NoContent();
+        }
+
+        /// <summary>Get all students enrolled in a specific course.</summary>
+        [HttpGet("{id}/students")]
+        [ProducesResponseType(typeof(ApiResponse<IEnumerable<StudentResponse>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetStudentsByCourse(int id)
+        {
+            var result = await _svc.GetStudentsByCourseAsync(id);
+            if (result == null) return NotFoundResponse("Course");
+            return OkResponse(result, $"Students enrolled in course {id}");
+        }
+
+        /// <summary>Get all enrollments of a specific course, including student info.</summary>
+        [HttpGet("{id}/enrollments")]
+        [ProducesResponseType(typeof(ApiResponse<IEnumerable<EnrollmentResponse>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetEnrollmentsByCourse(int id)
+        {
+            var result = await _svc.GetEnrollmentsByCourseAsync(id);
+            if (result == null) return NotFoundResponse("Course");
+            return OkResponse(result, $"Enrollments of course {id}");
         }
     }
 }

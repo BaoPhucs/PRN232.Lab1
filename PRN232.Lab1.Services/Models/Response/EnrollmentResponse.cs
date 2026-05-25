@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 
 namespace PRN232.Lab1.Services.Models.Response
 {
@@ -9,7 +10,9 @@ namespace PRN232.Lab1.Services.Models.Response
         public int CourseId { get; set; }
         public DateTime EnrollDate { get; set; }
         public string Status { get; set; } = "";
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public StudentResponse? Student { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public CourseResponse? Course { get; set; }
     }
 }
