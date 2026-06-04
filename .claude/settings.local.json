@@ -1,7 +1,22 @@
 {
   "permissions": {
     "allow": [
-      "Bash(dotnet build *)"
+      "Bash(dotnet build *)",
+      "PowerShell(New-Item -ItemType Directory -Path \"D:\\\\FPT\\\\CN_8\\\\PRN232\\\\Lab1\\\\PRN232.Lab1\\\\PRN232.Lab2.API\\\\Validators\" -Force)",
+      "Bash(docker.exe ps *)",
+      "Bash(powershell.exe -Command \"Get-Service -Name *docker* 2>/dev/null | Select-Object Name,Status\")",
+      "Bash(export ConnectionStrings__DefaultConnection=\"Host=localhost;Port=5432;Database=Lab2Db;Username=postgres;Password=Password123!\")",
+      "Bash(dotnet run *)",
+      "Bash(curl -s http://localhost:5000/swagger/v1/swagger.json)",
+      "Bash(curl -s http://localhost:5046/swagger/v1/swagger.json)",
+      "Bash(ConnectionStrings__DefaultConnection=\"Host=localhost;Port=5432;Database=Lab2Db;Username=postgres;Password=postgres\" dotnet run --no-build --launch-profile http)",
+      "Bash(echo \"PID: $!\")",
+      "Bash(curl -s http://localhost:5115/swagger/v1/swagger.json)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('Swagger OK, paths:', list\\(d['paths'].keys\\(\\)\\)[:5]\\)\")",
+      "Bash(cat /tmp/api.log 2>&1)",
+      "Bash(echo \"API PID: $!\")",
+      "Bash(Select-String -Pattern \"error|Error|warning CS\")",
+      "Bash(Select-Object -First 20)"
     ]
   }
 }

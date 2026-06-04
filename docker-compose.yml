@@ -1,28 +1,31 @@
 services:
-  lab1_db:
-    image: postgres:15-alpine    # KhÃ³a cá»©ng á»Ÿ báº£n 15 cá»±c ká»³ nháº¹ vÃ  á»•n Ä‘á»‹nh, nÃ© lá»—i cá»§a báº£n má»›i
+  lab2_db:
+    image: postgres:15-alpine
     environment:
       POSTGRES_USER: "postgres"
       POSTGRES_PASSWORD: "Password123!"
-      POSTGRES_DB: "Lab1Db"
+      POSTGRES_DB: "Lab2Db"
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
-  lab1_api:
+  lab2_api:
     build:
       context: .
-      dockerfile: PRN232.Lab1.API/Dockerfile
+      dockerfile: PRN232.Lab2.API/Dockerfile
     restart: always
     environment:
-      - "ConnectionStrings__DefaultConnection=Host=lab1_db;Port=5432;Database=Lab1Db;Username=postgres;Password=Password123!"
+      - "ConnectionStrings__DefaultConnection=Host=lab2_db;Port=5432;Database=Lab2Db;Username=postgres;Password=Password123!"
       - "ASPNETCORE_ENVIRONMENT=Development"
       - "ASPNETCORE_HTTP_PORTS=8080"
+      - "JWT__Key=your-super-secret-key-at-least-32-characters-long"
+      - "JWT__Issuer=PRN232.Lab2"
+      - "JWT__Audience=PRN232.Lab2.Client"
     ports:
       - "8082:8080"
     depends_on:
-      - lab1_db
+      - lab2_db
 
 volumes:
   pgdata:
