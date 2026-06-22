@@ -94,7 +94,7 @@ namespace PRN232.Lab2.Services.Services
             EnrollDate = e.EnrollDate,
             Status = e.Status,
             Student = !string.IsNullOrEmpty(expand) && expand.Contains("student") && e.Student != null
-                ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
+                ? new StudentResponse { StudentId = e.Student.StudentId, StudentCode = e.Student.StudentCode, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth, PhoneNumber = e.Student.PhoneNumber }
                 : null,
             Course = !string.IsNullOrEmpty(expand) && expand.Contains("course") && e.Course != null
                 ? new CourseResponse { CourseId = e.Course.CourseId, CourseName = e.Course.CourseName, SemesterId = e.Course.SemesterId }

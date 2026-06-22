@@ -1,3 +1,5 @@
+name: prn232lab2
+
 services:
   lab2_db:
     image: postgres:15-alpine

@@ -157,6 +157,7 @@ namespace PRN232.Lab2.Repositories
                 students.Add(new Student
                 {
                     StudentId = kvp.Key,
+                    StudentCode = $"SE{18000 + kvp.Key:D5}",
                     FullName = kvp.Value,
                     Email = GenerateFptEmail(kvp.Value, kvp.Key),
                     DateOfBirth = new DateTime(2004, 5, 15).AddDays(kvp.Key).ToUniversalTime()

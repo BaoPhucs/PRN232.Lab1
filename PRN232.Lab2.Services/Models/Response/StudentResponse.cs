@@ -9,6 +9,7 @@ namespace PRN232.Lab2.Services.Models.Response
     public class StudentResponse
     {
         public int StudentId { get; set; }
+        public string StudentCode { get; set; } = "";
         public string FullName { get; set; } = "";
         public string Email { get; set; } = "";
         public DateTime DateOfBirth { get; set; }

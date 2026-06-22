@@ -17,24 +17,24 @@ namespace PRN232.Lab2.API.Controllers
         private readonly ISubjectService _svc;
         public SubjectsController(ISubjectService svc) => _svc = svc;
 
-        /// <summary>Get a paginated list of subjects. Supports ?search, ?sort, ?page, ?size.</summary>
+        /// <summary>Get a paginated list of subjects. Supports ?search, ?sort, ?page, ?size, ?fields.</summary>
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<SubjectResponse>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetSubjects([FromQuery] QueryRequest request)
         {
             var result = await _svc.GetSubjectsAsync(request);
-            return OkPaged(result.Items, request, result.TotalItems);
+            return OkPagedWithFields(result.Items, request.Fields, request, result.TotalItems);
         }
 
-        /// <summary>Get a subject by ID.</summary>
+        /// <summary>Get a subject by ID. Supports ?fields to select specific fields.</summary>
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<SubjectResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetSubjectById([FromRoute] int id)
+        public async Task<IActionResult> GetSubjectById([FromRoute] int id, [FromQuery] string? fields = null)
         {
             var result = await _svc.GetSubjectByIdAsync(id);
             if (result == null) return NotFoundResponse("Subject");
-            return OkResponse(result);
+            return OkResponseWithFields(result, fields);
         }
 
         /// <summary>Create a new subject.</summary>

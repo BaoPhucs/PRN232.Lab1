@@ -17,7 +17,7 @@ namespace PRN232.Lab2.API.Controllers
         private readonly IStudentService _svc;
         public StudentsController(IStudentService svc) => _svc = svc;
 
-        /// <summary>Get a paginated list of students. Supports ?search, ?sort, ?page, ?size, ?expand=enrollments.</summary>
+        /// <summary>Get a paginated list of students. Supports ?search, ?sort, ?page, ?size, ?fields, ?expand=enrollments.</summary>
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<StudentResponse>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetStudents(
@@ -25,18 +25,18 @@ namespace PRN232.Lab2.API.Controllers
             [FromHeader(Name = "X-Request-Id")] string? requestId = null)
         {
             var result = await _svc.GetStudentsAsync(request);
-            return OkPaged(result.Items, request, result.TotalItems);
+            return OkPagedWithFields(result.Items, request.Fields, request, result.TotalItems);
         }
 
-        /// <summary>Get a student by ID. Use ?expand=enrollments to include related data.</summary>
+        /// <summary>Get a student by ID. Use ?expand=enrollments to include related data, ?fields to select specific fields.</summary>
         [HttpGet("{id:int}", Name = "GetStudentById")]
         [ProducesResponseType(typeof(ApiResponse<StudentResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetStudentById([FromRoute] int id, [FromQuery] string? expand = null)
+        public async Task<IActionResult> GetStudentById([FromRoute] int id, [FromQuery] string? expand = null, [FromQuery] string? fields = null)
         {
             var result = await _svc.GetStudentByIdAsync(id, expand ?? "");
             if (result == null) return NotFoundResponse("Student");
-            return OkResponse(result);
+            return OkResponseWithFields(result, fields);
         }
 
         /// <summary>Create a new student.</summary>
@@ -71,26 +71,26 @@ namespace PRN232.Lab2.API.Controllers
             return NoContent();
         }
 
-        /// <summary>Get all enrollments of a student. Supports ?search, ?sort=enrolldate|status, ?page, ?size, ?expand=course,semester.</summary>
+        /// <summary>Get all enrollments of a student. Supports ?search, ?sort=enrolldate|status, ?page, ?size, ?fields, ?expand=course,semester.</summary>
         [HttpGet("{id:int}/enrollments")]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<EnrollmentResponse>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetEnrollmentsByStudent(int id, [FromQuery] QueryRequest query)
+        public async Task<IActionResult> GetEnrollmentsByStudent([FromRoute] int id, [FromQuery] QueryRequest query)
         {
             var result = await _svc.GetEnrollmentsByStudentAsync(id, query);
             if (result == null) return NotFoundResponse("Student");
-            return OkPaged(result.Items, query, result.TotalItems);
+            return OkPagedWithFields(result.Items, query.Fields, query, result.TotalItems);
         }
 
-        /// <summary>Get all courses of a student. Supports ?search, ?sort=coursename, ?page, ?size, ?expand=semester.</summary>
+        /// <summary>Get all courses of a student. Supports ?search, ?sort=coursename, ?page, ?size, ?fields, ?expand=semester.</summary>
         [HttpGet("{id:int}/courses")]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<CourseResponse>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetCoursesByStudent(int id, [FromQuery] QueryRequest query)
+        public async Task<IActionResult> GetCoursesByStudent([FromRoute] int id, [FromQuery] QueryRequest query)
         {
             var result = await _svc.GetCoursesByStudentAsync(id, query);
             if (result == null) return NotFoundResponse("Student");
-            return OkPaged(result.Items, query, result.TotalItems);
+            return OkPagedWithFields(result.Items, query.Fields, query, result.TotalItems);
         }
     }
 }

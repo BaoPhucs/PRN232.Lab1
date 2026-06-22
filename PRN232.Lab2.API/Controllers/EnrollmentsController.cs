@@ -17,24 +17,24 @@ namespace PRN232.Lab2.API.Controllers
         private readonly IEnrollmentService _svc;
         public EnrollmentsController(IEnrollmentService svc) => _svc = svc;
 
-        /// <summary>Get a paginated list of enrollments. Supports ?search, ?sort, ?page, ?size, ?expand=student,course.</summary>
+        /// <summary>Get a paginated list of enrollments. Supports ?search, ?sort, ?page, ?size, ?fields, ?expand=student,course.</summary>
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<EnrollmentResponse>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetEnrollments([FromQuery] QueryRequest request)
         {
             var result = await _svc.GetEnrollmentsAsync(request);
-            return OkPaged(result.Items, request, result.TotalItems);
+            return OkPagedWithFields(result.Items, request.Fields, request, result.TotalItems);
         }
 
-        /// <summary>Get an enrollment by ID. Use ?expand=student,course to include related data.</summary>
+        /// <summary>Get an enrollment by ID. Use ?expand=student,course, ?fields to select specific fields.</summary>
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<EnrollmentResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetEnrollmentById([FromRoute] int id, [FromQuery] string? expand = null)
+        public async Task<IActionResult> GetEnrollmentById([FromRoute] int id, [FromQuery] string? expand = null, [FromQuery] string? fields = null)
         {
             var result = await _svc.GetEnrollmentByIdAsync(id, expand ?? "");
             if (result == null) return NotFoundResponse("Enrollment");
-            return OkResponse(result);
+            return OkResponseWithFields(result, fields);
         }
 
         /// <summary>Enroll a student into a course.</summary>

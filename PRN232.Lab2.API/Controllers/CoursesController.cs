@@ -17,24 +17,24 @@ namespace PRN232.Lab2.API.Controllers
         private readonly ICourseService _svc;
         public CoursesController(ICourseService svc) => _svc = svc;
 
-        /// <summary>Get a paginated list of courses. Supports ?search, ?sort, ?page, ?size, ?expand=semester,enrollments.</summary>
+        /// <summary>Get a paginated list of courses. Supports ?search, ?sort, ?page, ?size, ?fields, ?expand=semester,enrollments.</summary>
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<CourseResponse>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCourses([FromQuery] QueryRequest request)
         {
             var result = await _svc.GetCoursesAsync(request);
-            return OkPaged(result.Items, request, result.TotalItems);
+            return OkPagedWithFields(result.Items, request.Fields, request, result.TotalItems);
         }
 
-        /// <summary>Get a course by ID. Use ?expand=semester or ?expand=enrollments to include related data.</summary>
+        /// <summary>Get a course by ID. Use ?expand=semester or ?expand=enrollments, ?fields to select specific fields.</summary>
         [HttpGet("{id:int}", Name = "GetCourseById")]
         [ProducesResponseType(typeof(ApiResponse<CourseResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetCourseById([FromRoute] int id, [FromQuery] string? expand = null)
+        public async Task<IActionResult> GetCourseById([FromRoute] int id, [FromQuery] string? expand = null, [FromQuery] string? fields = null)
         {
             var result = await _svc.GetCourseByIdAsync(id, expand ?? "");
             if (result == null) return NotFoundResponse("Course");
-            return OkResponse(result);
+            return OkResponseWithFields(result, fields);
         }
 
         /// <summary>Create a new course.</summary>
@@ -72,7 +72,7 @@ namespace PRN232.Lab2.API.Controllers
             return NoContent();
         }
 
-        /// <summary>Get all students of a course. Supports ?search, ?sort=fullname, ?page, ?size.</summary>
+        /// <summary>Get all students of a course. Supports ?search, ?sort=fullname, ?page, ?size, ?fields.</summary>
         [HttpGet("{id:int}/students")]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<StudentResponse>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -80,10 +80,10 @@ namespace PRN232.Lab2.API.Controllers
         {
             var result = await _svc.GetStudentsByCourseAsync(id, query);
             if (result == null) return NotFoundResponse("Course");
-            return OkPaged(result.Items, query, result.TotalItems);
+            return OkPagedWithFields(result.Items, query.Fields, query, result.TotalItems);
         }
 
-        /// <summary>Get all enrollments of a course. Supports ?search, ?sort=enrolldate|status, ?page, ?size, ?expand=student.</summary>
+        /// <summary>Get all enrollments of a course. Supports ?search, ?sort=enrolldate|status, ?page, ?size, ?fields, ?expand=student.</summary>
         [HttpGet("{id:int}/enrollments")]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<EnrollmentResponse>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -91,7 +91,7 @@ namespace PRN232.Lab2.API.Controllers
         {
             var result = await _svc.GetEnrollmentsByCourseAsync(id, query);
             if (result == null) return NotFoundResponse("Course");
-            return OkPaged(result.Items, query, result.TotalItems);
+            return OkPagedWithFields(result.Items, query.Fields, query, result.TotalItems);
         }
     }
 }

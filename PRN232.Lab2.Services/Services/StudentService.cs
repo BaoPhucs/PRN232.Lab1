@@ -110,6 +110,7 @@ namespace PRN232.Lab2.Services.Services
         {
             var entity = new Student
             {
+                StudentCode = request.StudentCode,
                 FullName = request.FullName,
                 Email = request.Email,
                 DateOfBirth = request.DateOfBirth.ToUniversalTime(),
@@ -123,6 +124,7 @@ namespace PRN232.Lab2.Services.Services
         {
             var entity = await _repo.GetByIdAsync(id);
             if (entity == null) return null;
+            if (!string.IsNullOrWhiteSpace(request.StudentCode)) entity.StudentCode = request.StudentCode;
             if (!string.IsNullOrWhiteSpace(request.FullName)) entity.FullName = request.FullName;
             if (!string.IsNullOrWhiteSpace(request.Email)) entity.Email = request.Email;
             if (request.DateOfBirth.HasValue) entity.DateOfBirth = request.DateOfBirth.Value.ToUniversalTime();
@@ -254,6 +256,6 @@ namespace PRN232.Lab2.Services.Services
 
         // BO used internally as intermediate business model
         private StudentBo MapToBo(Student s) => new() { StudentId = s.StudentId, FullName = s.FullName, Email = s.Email, DateOfBirth = s.DateOfBirth };
-        private StudentResponse MapToResponse(Student s) => new() { StudentId = s.StudentId, FullName = s.FullName, Email = s.Email, DateOfBirth = s.DateOfBirth, PhoneNumber = s.PhoneNumber };
+        private StudentResponse MapToResponse(Student s) => new() { StudentId = s.StudentId, StudentCode = s.StudentCode, FullName = s.FullName, Email = s.Email, DateOfBirth = s.DateOfBirth, PhoneNumber = s.PhoneNumber };
     }
 }

@@ -17,24 +17,24 @@ namespace PRN232.Lab2.API.Controllers
         private readonly ISemesterService _svc;
         public SemestersController(ISemesterService svc) => _svc = svc;
 
-        /// <summary>Get a paginated list of semesters. Supports ?search, ?sort, ?page, ?size, ?expand=courses.</summary>
+        /// <summary>Get a paginated list of semesters. Supports ?search, ?sort, ?page, ?size, ?fields, ?expand=courses.</summary>
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<SemesterResponse>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetSemesters([FromQuery] QueryRequest request)
         {
             var result = await _svc.GetSemestersAsync(request);
-            return OkPaged(result.Items, request, result.TotalItems);
+            return OkPagedWithFields(result.Items, request.Fields, request, result.TotalItems);
         }
 
-        /// <summary>Get a semester by ID. Use ?expand=courses to include related courses.</summary>
+        /// <summary>Get a semester by ID. Use ?expand=courses, ?fields to select specific fields.</summary>
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<SemesterResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetSemesterById([FromRoute] int id, [FromQuery] string? expand = null)
+        public async Task<IActionResult> GetSemesterById([FromRoute] int id, [FromQuery] string? expand = null, [FromQuery] string? fields = null)
         {
             var result = await _svc.GetSemesterByIdAsync(id, expand ?? "");
             if (result == null) return NotFoundResponse("Semester");
-            return OkResponse(result);
+            return OkResponseWithFields(result, fields);
         }
 
         /// <summary>Create a new semester.</summary>

@@ -131,7 +131,7 @@ namespace PRN232.Lab2.Services.Services
                     EnrollDate = e.EnrollDate,
                     Status = e.Status,
                     Student = expandStudent && e.Student != null
-                        ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
+                        ? new StudentResponse { StudentId = e.Student.StudentId, StudentCode = e.Student.StudentCode, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth, PhoneNumber = e.Student.PhoneNumber }
                         : null
                 }).ToList()
             };
@@ -173,6 +173,7 @@ namespace PRN232.Lab2.Services.Services
                     .Select(e => new StudentResponse
                     {
                         StudentId = e.Student!.StudentId,
+                        StudentCode = e.Student.StudentCode,
                         FullName = e.Student.FullName,
                         Email = e.Student.Email,
                         DateOfBirth = e.Student.DateOfBirth,
@@ -201,7 +202,7 @@ namespace PRN232.Lab2.Services.Services
                     EnrollDate = e.EnrollDate,
                     Status = e.Status,
                     Student = e.Student != null
-                        ? new StudentResponse { StudentId = e.Student.StudentId, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth }
+                        ? new StudentResponse { StudentId = e.Student.StudentId, StudentCode = e.Student.StudentCode, FullName = e.Student.FullName, Email = e.Student.Email, DateOfBirth = e.Student.DateOfBirth, PhoneNumber = e.Student.PhoneNumber }
                         : null
                 }).ToList()
                 : null
