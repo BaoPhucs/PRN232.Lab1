@@ -11,6 +11,7 @@ namespace PRN232.Lab2.API.Controllers
 {
     /// <summary>Manages course resources.</summary>
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Authorize]
     public class CoursesController : BaseApiController
     {

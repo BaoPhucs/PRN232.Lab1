@@ -11,7 +11,9 @@ namespace PRN232.Lab2.API.Controllers
 {
     /// <summary>Authentication endpoints.</summary>
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/v{version:apiVersion}/auth")]
+    [Route("api/auth")]
     [ApiController]
     [Produces("application/json", "application/xml")]
     public class AuthController : ControllerBase

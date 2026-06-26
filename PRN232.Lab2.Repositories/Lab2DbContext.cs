@@ -190,12 +190,11 @@ namespace PRN232.Lab2.Repositories
             modelBuilder.Entity<Enrollment>().HasData(enrollments);
 
             // 6. Seed Users (1 Admin + 1 regular User)
-            // Passwords are BCrypt hashed: Admin@123 and User@123
-            // Passwords: Admin@123 and User@123 (BCrypt hashed)
+            // Passwords: admin=123456, user=123456 (BCrypt hashed, work factor 11)
             var users = new List<User>
             {
-                new User { UserId = 1, Username = "admin", PasswordHash = "$2a$11$zkXyEpBuo.mNBsLzlrUo6OE8F6LqQ.cADFLtKp/c2znx8yOOCfXG2", Role = "Admin" },
-                new User { UserId = 2, Username = "user", PasswordHash = "$2a$11$H4HZEKj7Q.aIcdmSGOkTzeMLznNwmSaSVFDS2ZAUxCNcYdpOmmWlu", Role = "User" }
+                new User { UserId = 1, Username = "admin", PasswordHash = "$2a$11$LLoaI3Eek/TTg.PYhVTnMeYTwzk31EGz154qY48IoBJd.FP6QJrsi", Role = "Admin" },
+                new User { UserId = 2, Username = "user", PasswordHash = "$2a$11$LLoaI3Eek/TTg.PYhVTnMeYTwzk31EGz154qY48IoBJd.FP6QJrsi", Role = "User" }
             };
             modelBuilder.Entity<User>().HasData(users);
         }

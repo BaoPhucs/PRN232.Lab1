@@ -96,6 +96,12 @@ namespace PRN232.Lab2.API
                     Version = "v1",
                     Description = "Learning Management System REST API — PRN232 Lab 2 v1. Supports JWT auth, XML content negotiation, and FluentValidation."
                 });
+                options.SwaggerDoc("v2", new OpenApiInfo
+                {
+                    Title = "PRN232 Lab2 - LMS API",
+                    Version = "v2",
+                    Description = "Learning Management System REST API — PRN232 Lab 2 v2."
+                });
 
                 // JWT Authorize button in Swagger
                 options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -159,6 +165,7 @@ namespace PRN232.Lab2.API
             app.UseSwaggerUI(options =>
             {
                 options.SwaggerEndpoint("/swagger/v1/swagger.json", "PRN232 Lab2 API v1");
+                options.SwaggerEndpoint("/swagger/v2/swagger.json", "PRN232 Lab2 API v2");
                 options.RoutePrefix = "swagger";
             });
 
