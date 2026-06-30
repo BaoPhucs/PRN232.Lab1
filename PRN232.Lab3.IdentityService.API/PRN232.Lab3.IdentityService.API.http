@@ -1,0 +1,6 @@
+@PRN232.Lab3.IdentityService.API_HostAddress = http://localhost:5265
+
+GET {{PRN232.Lab3.IdentityService.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

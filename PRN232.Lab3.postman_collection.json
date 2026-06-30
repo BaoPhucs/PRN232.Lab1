@@ -1,0 +1,196 @@
+{
+  "info": {
+    "name": "PRN232 Lab3 - Microservices & gRPC",
+    "description": "LMS microservices: API Gateway (YARP) fronting Identity / Student / Course services. Course Service verifies students via gRPC before enrollment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login (expect 200 + JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', json.data.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"123456\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Refresh Token (expect 200 + new JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', json.data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/refresh-token", "host": ["{{baseUrl}}"], "path": ["api", "v1", "auth", "refresh-token"] }
+          }
+        },
+        {
+          "name": "Unauthorized Request (expect 401)",
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"] } }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/students", "host": ["{{baseUrl}}"], "path": ["api", "v1", "students"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Student Service",
+      "item": [
+        {
+          "name": "Get Students (Protected API Access, expect 200)",
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"] } }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/students?page=1&size=5", "host": ["{{baseUrl}}"], "path": ["api", "v1", "students"], "query": [{ "key": "page", "value": "1" }, { "key": "size", "value": "5" }] }
+          }
+        },
+        {
+          "name": "Get Student by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/students/1", "host": ["{{baseUrl}}"], "path": ["api", "v1", "students", "1"] }
+          }
+        },
+        {
+          "name": "Create Student",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"studentCode\": \"SE99999\",\n  \"fullName\": \"Test Student\",\n  \"email\": \"teststudent@fpt.edu.vn\",\n  \"dateOfBirth\": \"2004-01-01T00:00:00Z\",\n  \"phoneNumber\": \"0900000000\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/students", "host": ["{{baseUrl}}"], "path": ["api", "v1", "students"] }
+          }
+        },
+        {
+          "name": "Delete Student (Admin role, expect 204)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/students/51", "host": ["{{baseUrl}}"], "path": ["api", "v1", "students", "51"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Course Service",
+      "item": [
+        {
+          "name": "Get Courses",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/courses?page=1&size=10", "host": ["{{baseUrl}}"], "path": ["api", "v1", "courses"], "query": [{ "key": "page", "value": "1" }, { "key": "size", "value": "10" }] }
+          }
+        },
+        {
+          "name": "Get Subjects",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/subjects?page=1&size=5", "host": ["{{baseUrl}}"], "path": ["api", "v1", "subjects"] }
+          }
+        },
+        {
+          "name": "Get Semesters",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/semesters?page=1&size=5", "host": ["{{baseUrl}}"], "path": ["api", "v1", "semesters"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. gRPC Enrollment Flow (Course Service -> gRPC -> Student Service)",
+      "item": [
+        {
+          "name": "Enroll Student into Course - Valid Student (gRPC verifies existence, expect 201)",
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.test('Status 201', () => pm.response.to.have.status(201));"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"studentId\": 1,\n  \"courseId\": 1,\n  \"enrollDate\": \"2026-06-30T00:00:00Z\",\n  \"status\": \"Studying\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/enrollments", "host": ["{{baseUrl}}"], "path": ["api", "v1", "enrollments"] }
+          }
+        },
+        {
+          "name": "Enroll Student into Course - Invalid Student (gRPC rejects, expect 404)",
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.test('Status 404', () => pm.response.to.have.status(404));"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"studentId\": 99999,\n  \"courseId\": 1,\n  \"enrollDate\": \"2026-06-30T00:00:00Z\",\n  \"status\": \"Studying\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/enrollments", "host": ["{{baseUrl}}"], "path": ["api", "v1", "enrollments"] }
+          }
+        },
+        {
+          "name": "Get Enrollment expand=student (Data returned via gRPC successfully)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/enrollments/1?expand=student", "host": ["{{baseUrl}}"], "path": ["api", "v1", "enrollments", "1"], "query": [{ "key": "expand", "value": "student" }] }
+          }
+        },
+        {
+          "name": "Get Students by Course (hydrated per-student via gRPC)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/courses/1/students?page=1&size=5", "host": ["{{baseUrl}}"], "path": ["api", "v1", "courses", "1", "students"] }
+          }
+        }
+      ]
+    }
+  ]
+}

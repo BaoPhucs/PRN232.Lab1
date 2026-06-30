@@ -1,33 +1,157 @@
-name: prn232lab2
+name: prn232lab3
 
 services:
-  lab2_db:
+  identity-db:
     image: postgres:15-alpine
+    container_name: identity-db
     environment:
       POSTGRES_USER: "postgres"
       POSTGRES_PASSWORD: "Password123!"
-      POSTGRES_DB: "Lab2Db"
+      POSTGRES_DB: "IdentityDb"
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - identity_pgdata:/var/lib/postgresql/data
 
-  lab2_api:
+  student-db:
+    image: postgres:15-alpine
+    container_name: student-db
+    environment:
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "Password123!"
+      POSTGRES_DB: "StudentDb"
+    ports:
+      - "5435:5432"
+    volumes:
+      - student_pgdata:/var/lib/postgresql/data
+
+  course-db:
+    image: postgres:15-alpine
+    container_name: course-db
+    environment:
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "Password123!"
+      POSTGRES_DB: "CourseDb"
+    ports:
+      - "5436:5432"
+    volumes:
+      - course_pgdata:/var/lib/postgresql/data
+
+  # --- Bonus infrastructure ---
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.58
+    container_name: jaeger
+    environment:
+      - "COLLECTOR_OTLP_ENABLED=true"
+    ports:
+      - "16686:16686" # Jaeger UI
+      - "4317:4317"   # OTLP gRPC receiver
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI (guest/guest)
+
+  # --- Application services ---
+
+  identity-service:
     build:
       context: .
-      dockerfile: PRN232.Lab2.API/Dockerfile
+      dockerfile: PRN232.Lab3.IdentityService.API/Dockerfile
+    container_name: identity-service
     restart: always
     environment:
-      - "ConnectionStrings__DefaultConnection=Host=lab2_db;Port=5432;Database=Lab2Db;Username=postgres;Password=Password123!"
+      - "ConnectionStrings__DefaultConnection=Host=identity-db;Port=5432;Database=IdentityDb;Username=postgres;Password=Password123!"
       - "ASPNETCORE_ENVIRONMENT=Development"
       - "ASPNETCORE_HTTP_PORTS=8080"
       - "JWT__Key=your-super-secret-key-at-least-32-characters-long"
-      - "JWT__Issuer=PRN232.Lab2"
-      - "JWT__Audience=PRN232.Lab2.Client"
+      - "JWT__Issuer=PRN232.Lab3"
+      - "JWT__Audience=PRN232.Lab3.Client"
+      - "OpenTelemetry__OtlpEndpoint=http://jaeger:4317"
     ports:
-      - "8082:8080"
+      - "8089:8080"
     depends_on:
-      - lab2_db
+      - identity-db
+      - jaeger
+
+  student-service:
+    build:
+      context: .
+      dockerfile: PRN232.Lab3.StudentService.API/Dockerfile
+    container_name: student-service
+    restart: always
+    environment:
+      - "ConnectionStrings__DefaultConnection=Host=student-db;Port=5432;Database=StudentDb;Username=postgres;Password=Password123!"
+      - "ASPNETCORE_ENVIRONMENT=Development"
+      - "JWT__Key=your-super-secret-key-at-least-32-characters-long"
+      - "JWT__Issuer=PRN232.Lab3"
+      - "JWT__Audience=PRN232.Lab3.Client"
+      - "OpenTelemetry__OtlpEndpoint=http://jaeger:4317"
+      - "RabbitMq__HostName=rabbitmq"
+    ports:
+      - "8090:8080"
+    depends_on:
+      - student-db
+      - jaeger
+      - rabbitmq
+
+  course-service:
+    build:
+      context: .
+      dockerfile: PRN232.Lab3.CourseService.API/Dockerfile
+    container_name: course-service
+    restart: always
+    environment:
+      - "ConnectionStrings__DefaultConnection=Host=course-db;Port=5432;Database=CourseDb;Username=postgres;Password=Password123!"
+      - "ConnectionStrings__Redis=redis:6379"
+      - "ASPNETCORE_ENVIRONMENT=Development"
+      - "ASPNETCORE_HTTP_PORTS=8080"
+      - "JWT__Key=your-super-secret-key-at-least-32-characters-long"
+      - "JWT__Issuer=PRN232.Lab3"
+      - "JWT__Audience=PRN232.Lab3.Client"
+      - "StudentService__GrpcUrl=http://student-service:8081"
+      - "OpenTelemetry__OtlpEndpoint=http://jaeger:4317"
+      - "RabbitMq__HostName=rabbitmq"
+    ports:
+      - "8091:8080"
+    depends_on:
+      - course-db
+      - student-service
+      - redis
+      - jaeger
+      - rabbitmq
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: PRN232.Lab3.Gateway/Dockerfile
+    container_name: api-gateway
+    restart: always
+    environment:
+      - "ASPNETCORE_ENVIRONMENT=Development"
+      - "ASPNETCORE_HTTP_PORTS=8080"
+      - "JWT__Key=your-super-secret-key-at-least-32-characters-long"
+      - "JWT__Issuer=PRN232.Lab3"
+      - "JWT__Audience=PRN232.Lab3.Client"
+      - "OpenTelemetry__OtlpEndpoint=http://jaeger:4317"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - identity-service
+      - student-service
+      - course-service
+      - jaeger
 
 volumes:
-  pgdata:
+  identity_pgdata:
+  student_pgdata:
+  course_pgdata:

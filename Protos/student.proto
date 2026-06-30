@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+option csharp_namespace = "PRN232.Lab3.Protos";
+
+package student;
+
+// Implemented by Student Service (gRPC Server), consumed by Course Service (gRPC Client)
+// so Course Service never touches Student Service's database directly.
+service StudentGrpcService {
+  rpc GetStudentById (StudentByIdRequest) returns (StudentReply);
+  rpc StudentExists (StudentByIdRequest) returns (StudentExistsReply);
+}
+
+message StudentByIdRequest {
+  int32 student_id = 1;
+}
+
+message StudentReply {
+  bool found = 1;
+  int32 student_id = 2;
+  string student_code = 3;
+  string full_name = 4;
+  string email = 5;
+  string phone_number = 6;
+}
+
+message StudentExistsReply {
+  bool exists = 1;
+}

@@ -1,0 +1,6 @@
+@PRN232.Lab3.Gateway_HostAddress = http://localhost:5211
+
+GET {{PRN232.Lab3.Gateway_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

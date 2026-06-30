@@ -1,0 +1,6 @@
+@PRN232.Lab3.CourseService.API_HostAddress = http://localhost:5046
+
+GET {{PRN232.Lab3.CourseService.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
